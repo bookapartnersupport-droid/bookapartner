@@ -12,9 +12,9 @@ Scope: static code and read-only Supabase checks. No customer/partner rows were 
 - Regression SQL covers partial overlap, containment, adjacent slots, cross-midnight overlap, different-day non-overlap, and INSERT/UPDATE trigger coverage. GitHub Actions runs it against an isolated PostgreSQL 16 database; no production booking rows are used.
 
 ### Demo/test data
-- The legacy HTML contains hard-coded sample partner profiles and prototype local-storage booking/OTP code.
-- The active page also loads the live backend adapter and final live-search script. The adapter replaces the legacy login and booking entry points, and the final search script replaces the old partner search.
-- Keep the legacy prototype paths disabled/unused. Before launch, remove the unused sample data and prototype handlers in a separately tested cleanup so they cannot become active after future script-order changes.
+- The public page variants (`index.html`, `fresh.html`, and `app.html`) no longer contain hard-coded demo partner profiles or a local-only booking creation / fake OTP success path.
+- Retired localStorage-based partner dashboard, customer approval, payout, and admin handlers are overridden with fail-closed stubs. Chat access no longer depends on prototype localStorage bookings.
+- The live backend adapter and final live-search script remain the only intended customer/partner data paths. Database records were not deleted or modified.
 - Do not delete database customer, partner, booking, or payment records as part of this cleanup.
 
 ### Google Maps and location
@@ -33,8 +33,10 @@ Scope: static code and read-only Supabase checks. No customer/partner rows were 
 - The bookings table is not currently in supabase_realtime, while the live adapter subscribes to it. This can cause booking status changes not to refresh in real time. The companion migration adds it idempotently.
 - The authenticated bookings SELECT policy also uses is_admin() and allows customer/partner scoped reads. Keep grants and RLS reviewed together; do not grant client INSERT/UPDATE as a shortcut.
 
-### Mobile
-- Responsive CSS breakpoints exist, but real browser viewport/device testing has not yet been completed. This audit does not claim mobile QA passed.
+### Admin and mobile UI review
+- `admin.html` checks the signed-in user's profile role before showing the admin console. The payment center independently checks admin/finance roles; the booking operations page checks admin/operations/safety/finance roles. The Manual UPI review Edge Function repeats the role check server-side.
+- Admin pages include narrow-screen CSS breakpoints and responsive grid changes. Data tables still require real-device horizontal-scroll/usability verification.
+- The public page has mobile breakpoints around 700px and 430px; payment/login layouts also have narrower breakpoints. This is static CSS review only. No graphical browser/device automation is available in this run, so real mobile tap-target, overflow, and navigation QA remains outstanding.
 
 ## Required before production
 1. Rotate and restrict the exposed Google Maps browser key in Google Cloud Console; then test customer and partner autocomplete on the preview domain.
