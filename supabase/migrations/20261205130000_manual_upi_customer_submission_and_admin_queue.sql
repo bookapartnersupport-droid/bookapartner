@@ -1,6 +1,9 @@
 -- Manual UPI customer submission and admin verification.
 -- Staged on a feature branch only; do not apply to production until reviewed and tested.
 
+alter table public.bookings
+  add column if not exists customer_payment_marked_at timestamptz;
+
 create or replace function public.bap_customer_mark_manual_upi_paid(p_booking_id uuid)
 returns jsonb
 language plpgsql
@@ -59,6 +62,10 @@ begin
       updated_at = v_now
   where id = v_tx.id;
 
+  update public.bookings
+  set customer_payment_marked_at = v_now, updated_at = v_now
+  where id = p_booking_id;
+
   insert into public.notifications(user_id,type,title,body,booking_id,data,priority)
   select p.id,'manual_upi_payment_submitted','Manual UPI payment submitted',
          'A customer marked a UPI payment as done. Verify the credit in the bank account before confirming.',
@@ -108,7 +115,7 @@ begin
     return jsonb_build_object('ok',true,'already_confirmed',true,'booking_id',v_booking.id);
   end if;
 
-  if v_booking.payment_status <> 'pending' or v_booking.status <> 'requested' then
+  if v_booking.payment_status <> 'pending' or v_booking.status <> 'requested' or v_booking.customer_payment_marked_at is null then
     raise exception 'booking_not_waiting_for_manual_payment' using errcode = '22023';
   end if;
 
