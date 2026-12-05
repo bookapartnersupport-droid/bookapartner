@@ -117,6 +117,7 @@ end $$;
 -- Customer search: use precise customer meeting coordinates to rank nearby
 -- partners across the NCR boundary; if coordinates are unavailable, filter by city.
 drop function if exists public.bap_search_available_partners(text,text,integer,integer,text,double precision,double precision);
+drop function if exists public.bap_search_available_partners(text,text,integer,integer,text);
 create function public.bap_search_available_partners(
   p_service text,p_gender text default null,p_min_age integer default null,
   p_max_age integer default null,p_city text default null,
