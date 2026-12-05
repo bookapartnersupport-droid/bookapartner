@@ -106,7 +106,7 @@
     var lng=Number(document.getElementById('locationLng')?.value)||null;
     if(!['Gurgaon','Gurgaon NCR','Gurugram','Delhi','Noida'].includes(area)){alert('Please select Gurgaon, Delhi or Noida.');return;}
     var location=document.getElementById('location')?.value?.trim()||'';
-    if(!service||!location){alert('Please select service and meeting location.');return;}
+    if(!service||!location||!lat||!lng){alert('Please select your exact meeting address from Google suggestions so nearby partners can be found accurately.');return;}
     try{
       await requireSession('customer');
       var c=await client(),minAge=null,maxAge=null;
