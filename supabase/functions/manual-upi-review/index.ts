@@ -27,7 +27,7 @@ await db.from("notifications").insert({user_id:(await db.from("partners").select
 }else{
 const upd=await db.from("payment_transactions").update({status:"failed",metadata:{...(tx.metadata||{}),manual_upi:{...tx.metadata.manual_upi,rejected_by:user.id,rejected_at:now,admin_note:note}},updated_at:now}).eq("id",id).eq("status","review").select("id").maybeSingle();
 if(upd.error||!upd.data)return out({error:"transaction_update_failed"},500);
-await db.from("notifications").insert({user_id:bk.customer_id,type:"payment_not_verified",title:"Payment could not be verified",body:"Please check the UPI reference and contact support before retrying.",booking_id:bk.id,data:{booking_id:bk.id},priority:"high"});
+await db.from("notifications").insert({user_id:bk.customer_id,type:"payment_not_verified",title:"Payment could not be verified",body:"We could not confirm the payment in the bank account. Please contact support if you believe this is an error.",booking_id:bk.id,data:{booking_id:bk.id},priority:"high"});
 }
 await db.from("audit_logs").insert({actor_user_id:user.id,action:decision==="approve"?"payment.manual_upi_approved":"payment.manual_upi_rejected",entity_type:"payment_transaction",entity_id:id,reason:note||"Manual UPI bank verification",after_data:{booking_id:bk.id,decision}});
 return out({ok:true,decision,booking_id:bk.id,payment_status:decision==="approve"?"held":"pending"});
