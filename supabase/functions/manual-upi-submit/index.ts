@@ -17,6 +17,6 @@ if(tx.status==="captured")return out({error:"already_paid"},409);
 const meta={...(tx.metadata||{}),manual_upi:{submitted_at:new Date().toISOString(),payer_user_id:user.id}};
 const upd=await db.from("payment_transactions").update({provider:"manual_upi",provider_reference:null,status:"review",metadata:meta,updated_at:new Date().toISOString()}).eq("id",tx.id).in("status",["pending","failed","review"]).select("id").maybeSingle();
 if(upd.error||!upd.data)return out({error:"payment_submission_failed"},500);
-await db.from("notifications").insert({user_id:user.id,type:"payment_under_review",title:"UPI payment submitted",body:"Your UPI reference has been sent to admin for bank verification.",booking_id:id,data:{booking_id:id},priority:"normal"});
-return out({ok:true,status:"review",message:"UPI reference submitted. Booking activates only after admin verifies bank credit."});
+await db.from("notifications").insert({user_id:user.id,type:"payment_under_review",title:"UPI payment submitted",body:"Your payment confirmation has been sent to admin for bank verification.",booking_id:id,data:{booking_id:id},priority:"normal"});
+return out({ok:true,status:"review",message:"Payment marked as submitted. Booking activates only after admin verifies bank credit."});
 });
