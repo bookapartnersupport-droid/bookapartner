@@ -1,0 +1,42 @@
+# Book A Partner — launch readiness audit
+
+Date: 2026-12-05
+Scope: static code and read-only Supabase checks. No customer/partner rows were changed. No payment, refund, or production deployment was performed.
+
+## Findings
+
+### Demo/test data
+- The legacy HTML contains hard-coded sample partner profiles and prototype local-storage booking/OTP code.
+- The active page also loads the live backend adapter and final live-search script. The adapter replaces the legacy login and booking entry points, and the final search script replaces the old partner search.
+- Keep the legacy prototype paths disabled/unused. Before launch, remove the unused sample data and prototype handlers in a separately tested cleanup so they cannot become active after future script-order changes.
+- Do not delete database customer, partner, booking, or payment records as part of this cleanup.
+
+### Google Maps and location
+- A Google Maps browser key is embedded in the public HTML. Browser keys are expected to be visible, but this key must be rotated and restricted in Google Cloud Console to the production and preview referrers and only the required Maps JavaScript/Places APIs.
+- Customer and partner Places autocomplete code captures formatted address and coordinates, and city selection is limited to Delhi, Gurgaon/Gurugram, and Noida.
+- The final partner-search script requires a selected address with coordinates. If Places fails, manual address text alone cannot complete partner search. This is intentional fail-closed behavior until a safe coordinate source is available; do not silently use city-centre coordinates.
+
+### Booking and Manual UPI
+- The live backend uses the booking-create edge function and the manual-upi-submit function. The customer-facing UPI flow explicitly says admin bank-credit verification is required before partner notification/action.
+- The legacy demo booking handler is replaced by the live adapter at runtime. Verify this script ordering in browser tests before production.
+- No real payment or refund was initiated during this audit.
+
+### Admin and payment security
+- Current bookings grants show authenticated users have SELECT only; INSERT/UPDATE are service-role only. payment_transactions are service-role only. This materially limits direct client-side payment-state tampering.
+- The partner-application review SECURITY DEFINER function checks is_admin() before changing approval state. Partner lookup/search SECURITY DEFINER functions require an authenticated customer role and approved/active partner rows. is_admin() derives admin status from the configured support email or admin profile role.
+- The bookings table is not currently in supabase_realtime, while the live adapter subscribes to it. This can cause booking status changes not to refresh in real time. The companion migration adds it idempotently.
+- The authenticated bookings SELECT policy also uses is_admin() and allows customer/partner scoped reads. Keep grants and RLS reviewed together; do not grant client INSERT/UPDATE as a shortcut.
+
+### Mobile
+- Responsive CSS breakpoints exist, but real browser viewport/device testing has not yet been completed. This audit does not claim mobile QA passed.
+
+## Required before production
+1. Rotate and restrict the exposed Google Maps browser key in Google Cloud Console; then test customer and partner autocomplete on the preview domain.
+2. Apply the bookings Realtime publication migration in a controlled Supabase migration window.
+3. Run end-to-end browser tests for signup/login, partner onboarding/approval, customer search, booking creation, UPI submission, admin bank-credit review, partner visibility after approval, cancellation/refund states, and logout/session expiry.
+4. Verify admin UI and every privileged Edge Function using authenticated non-admin and admin test accounts.
+5. Test mobile and desktop breakpoints on actual browsers.
+6. Keep GitHub Pages production deployment disabled until explicit final approval.
+
+## Test boundary
+This PR contains only the idempotent Realtime migration and this audit note. It does not modify production data, apply the migration, change payment settings, or deploy the website.
