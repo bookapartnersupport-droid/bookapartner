@@ -17,13 +17,12 @@ const {data:bk}=await db.from("bookings").select("*").eq("id",tx.booking_id).may
 if(Number(tx.amount)!==Number(bk.total_amount))return out({error:"amount_mismatch"},409);
 const now=new Date().toISOString();
 if(decision==="approve"){
-const upd=await db.from("payment_transactions").update({status:"captured",provider_reference:null,provider_payment_id:null,metadata:{...(tx.metadata||{}),manual_upi:{...tx.metadata.manual_upi,verified_by:user.id,verified_at:now,admin_note:note}},updated_at:now}).eq("id",id).eq("status","review").select("id").maybeSingle();
-if(upd.error||!upd.data)return out({error:"transaction_update_failed"},500);
-const bu=await db.from("bookings").update({payment_status:"held",updated_at:now}).eq("id",bk.id).eq("payment_status","pending").select("id").maybeSingle();
-if(bu.error||!bu.data)return out({error:"booking_payment_update_failed"},500);
+const capture=await db.rpc("bap_admin_capture_manual_upi",{p_transaction_id:id,p_booking_id:bk.id,p_admin_id:user.id,p_note:note});
+if(capture.error||capture.data!==true)return out({error:capture.error?.message||"atomic_payment_capture_failed"},409);
 await db.from("financial_ledger").insert({booking_id:bk.id,user_id:bk.customer_id,entry_type:"booking_payment_captured",direction:"debit",amount:Number(tx.amount),currency:"INR",status:"held",provider:"manual_upi",provider_reference:null,metadata:{transaction_id:id,verified_by:user.id}});
 await db.from("notifications").insert({user_id:bk.customer_id,type:"payment_captured",title:"Payment verified",body:"Your UPI payment has been verified. Your booking is now sent to the partner.",booking_id:bk.id,data:{booking_id:bk.id},priority:"high"});
-await db.from("notifications").insert({user_id:(await db.from("partners").select("user_id").eq("id",bk.partner_id).maybeSingle()).data?.user_id,type:"booking_request_paid",title:"Paid booking request",body:"Customer payment has been verified. You can now respond to the booking.",booking_id:bk.id,data:{booking_id:bk.id},priority:"high"});
+const {data:partner}=await db.from("partners").select("user_id").eq("id",bk.partner_id).maybeSingle();
+if(partner?.user_id)await db.from("notifications").insert({user_id:partner.user_id,type:"booking_request_paid",title:"Paid booking request",body:"Customer payment has been verified. You can now respond to the booking.",booking_id:bk.id,data:{booking_id:bk.id},priority:"high"});
 }else{
 const upd=await db.from("payment_transactions").update({status:"failed",metadata:{...(tx.metadata||{}),manual_upi:{...tx.metadata.manual_upi,rejected_by:user.id,rejected_at:now,admin_note:note}},updated_at:now}).eq("id",id).eq("status","review").select("id").maybeSingle();
 if(upd.error||!upd.data)return out({error:"transaction_update_failed"},500);
