@@ -5201,9 +5201,11 @@ async function partnerApply(){
   const selfie=document.getElementById('partnerSelfie')?.files?.[0];
   const terms=!!document.getElementById('partnerTerms')?.checked;
   const safety=!!document.getElementById('partnerSafety')?.checked;
-  const locationLat=Number(document.getElementById('partnerLocationLat')?.value);
-  const locationLng=Number(document.getElementById('partnerLocationLng')?.value);
-  if(!n||!Number.isFinite(age)||age<18||!/^[6-9]\d{9}$/.test(m)||!area||!['Gurgaon','Delhi','Noida'].includes(city)||!Number.isFinite(locationLat)||!Number.isFinite(locationLng)||locationLat < -90||locationLat > 90||locationLng < -180||locationLng > 180||!gender||!service||!Number.isFinite(rate)||rate<=0||!photo||!selfie||!terms||!safety){alert('Please complete all partner details and select your exact service address from Google suggestions so its location can be saved.');return;}
+  const locationLatValue=document.getElementById('partnerLocationLat')?.value||'';
+  const locationLngValue=document.getElementById('partnerLocationLng')?.value||'';
+  const locationLat=Number(locationLatValue);
+  const locationLng=Number(locationLngValue);
+  if(!n||!Number.isFinite(age)||age<18||!/^[6-9]\d{9}$/.test(m)||!area||!['Gurgaon','Delhi','Noida'].includes(city)||locationLatValue===''||locationLngValue===''||!Number.isFinite(locationLat)||!Number.isFinite(locationLng)||locationLat < -90||locationLat > 90||locationLng < -180||locationLng > 180||!gender||!service||!Number.isFinite(rate)||rate<=0||!photo||!selfie||!terms||!safety){alert('Please complete all partner details and select your exact service address from Google suggestions so its location can be saved.');return;}
   const btn=document.querySelector('button[onclick="partnerApply()"]');
   if(btn){btn.disabled=true;btn.textContent='Submitting Application…';}
   try{
