@@ -43,4 +43,4 @@ end;
 $$;
 
 revoke all on function public.bap_admin_capture_manual_upi(uuid, uuid, uuid, text) from public, anon, authenticated;
-grant execute on function public.bap_admin_capture_manual_upi(uuid, uuid) to service_role;
+grant execute on function public.bap_admin_capture_manual_upi(uuid, uuid, uuid, text) to service_role;
