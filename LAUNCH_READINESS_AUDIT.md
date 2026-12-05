@@ -5,6 +5,12 @@ Scope: static code and read-only Supabase checks. No customer/partner rows were 
 
 ## Findings
 
+### Booking overlap hardening (branch update)
+- The live database already had an advisory-lock overlap trigger for inserts, but it only covered INSERT and compared same-day `time` values.
+- The launch-prep migration replaces it with a half-open timestamp range check, handles cross-midnight slots, locks partner IDs in stable order, and guards INSERT plus UPDATE.
+- The booking-create Edge Function now reuses only an exact same-customer/same-service/same-duration pending request; other overlaps are rejected by the database trigger and surfaced as HTTP 409.
+- Regression SQL covers partial overlap, containment, adjacent slots, cross-midnight overlap, different-day non-overlap, and INSERT/UPDATE trigger coverage. GitHub Actions runs it against an isolated PostgreSQL 16 database; no production booking rows are used.
+
 ### Demo/test data
 - The legacy HTML contains hard-coded sample partner profiles and prototype local-storage booking/OTP code.
 - The active page also loads the live backend adapter and final live-search script. The adapter replaces the legacy login and booking entry points, and the final search script replaces the old partner search.
@@ -39,4 +45,4 @@ Scope: static code and read-only Supabase checks. No customer/partner rows were 
 6. Keep GitHub Pages production deployment disabled until explicit final approval.
 
 ## Test boundary
-This PR contains only the idempotent Realtime migration and this audit note. It does not modify production data, apply the migration, change payment settings, or deploy the website.
+This PR contains the Realtime and booking-overlap migrations, isolated overlap regression tests, CI workflow, booking-create Edge Function source update, and this audit note. It does not modify production data, apply the migration, change payment settings, or deploy the website.
