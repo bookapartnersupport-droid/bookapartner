@@ -101,7 +101,10 @@
     var service=document.getElementById('service')?.value||'';
     var age=document.getElementById('age')?.value||'';
     var gender=document.getElementById('customerGenderPreference')?.value||'';
-    var area=document.getElementById('area')?.value||'Gurgaon NCR';
+    var area=document.getElementById('area')?.value||'';
+    var lat=Number(document.getElementById('locationLat')?.value)||null;
+    var lng=Number(document.getElementById('locationLng')?.value)||null;
+    if(!['Gurgaon','Gurgaon NCR','Gurugram','Delhi','Noida'].includes(area)){alert('Please select Gurgaon, Delhi or Noida.');return;}
     var location=document.getElementById('location')?.value?.trim()||'';
     if(!service||!location){alert('Please select service and meeting location.');return;}
     try{
@@ -113,12 +116,12 @@
       else if(age==='36–45'){minAge=36;maxAge=45;}
       else if(age==='46+'){minAge=46;}
       var r=await c.rpc('bap_search_available_partners',{
-        p_service:service,p_gender:gender||null,p_min_age:minAge,p_max_age:maxAge
+        p_service:service,p_gender:gender||null,p_min_age:minAge,p_max_age:maxAge,p_city:area,p_lat:lat,p_lng:lng
       });
       if(r.error)throw r.error;
       var rows=r.data||[],results=document.getElementById('results');
       if(!results)return;
-      results.innerHTML='<h2>Available Partners</h2><p class="muted">Live verified partners from Supabase • '+esc(service)+' • '+esc(area)+'</p><div class="partners">'+rows.map(function(p){
+      results.innerHTML='<h2>Available Partners</h2><p class="muted">Live verified partners from Supabase • '+esc(service)+' • '+esc(area)+' • Sorted by nearest available location'+'</p><div class="partners">'+rows.map(function(p){
         return '<div class="card"><div class="partner"><div class="avatar">'+esc((p.full_name||'P')[0])+'</div><div><b>'+esc(p.full_name)+'</b> <span class="pill verified">✓ VERIFIED</span><div class="muted">Age '+esc(p.age)+' • '+esc(p.area||p.city||'-')+'</div><div class="rating">★★★★★ '+esc(p.rating||'New')+' ('+esc(p.review_count||0)+')</div><span class="pill available">● AVAILABLE</span></div></div><div class="price">₹'+esc(p.hourly_rate)+' <small>/ hour</small></div><div>'+((p.services||[]).map(function(s){return '<span class="pill">'+esc(s)+'</span>';}).join(''))+'</div><div class="transportBox">🚗 Free up to 10 km • maximum ₹150 beyond 10 km</div><button class="pink full" onclick="BAP_liveSelectPartner(\''+p.id+'\')">Request Booking</button></div>';
       }).join('')+(rows.length?'':'<div class="card">No approved partners match these filters right now.</div>')+'</div>';
     }catch(e){
