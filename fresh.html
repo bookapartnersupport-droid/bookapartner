@@ -4205,32 +4205,7 @@ function go(id){
 
   closeMenu();
 
-  if(id === 'chat'){
-
-    const list =
-      JSON.parse(
-        localStorage.getItem('bap_bookings') ||
-        '[]'
-      );
-
-    const confirmed =
-      list.some(
-        b =>
-          b.status === 'Confirmed'
-      );
-
-    if(!confirmed){
-
-      alert(
-        'Chat opens only after a booking is confirmed.'
-      );
-
-      return;
-    }
-
-  }
-
-  document
+  // Live chat access is validated by the booking backend, not prototype localStorage.\n\n  document
     .querySelectorAll('.screen')
     .forEach(
       x =>
@@ -7513,6 +7488,24 @@ out.innerHTML=rows.map(function(p){return '<div class="card" style="margin-botto
     }catch(e){console.error('Direct live partner search failed:',e);if(results)results.innerHTML='<div class="card">Search failed: '+String(e.message||e).replace(/[&<>]/g,'')+'</div>';}
   }
   window.findPartners=directFindPartners;
+})();
+</script>
+<script>
+/* Fail closed: keep retired local/demo booking, payout, and OTP handlers inert. */
+(function(){
+  function disabled(){
+    alert('This prototype action is disabled. Please use the live Book A Partner flow.');
+  }
+  window.customerApprove=disabled;
+  window.reportIssue=disabled;
+  window.renderPartnerDashboard=disabled;
+  window.partnerAccept=disabled;
+  window.partnerReject=disabled;
+  window.renderAdmin=disabled;
+  window.adminReleasePayout=disabled;
+  window.adminKeepHold=disabled;
+  window.adminResolveIssue=disabled;
+  window.renderMeetingOtp=disabled;
 })();
 </script>
 </html>
