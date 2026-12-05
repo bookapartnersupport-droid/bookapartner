@@ -12,12 +12,12 @@ alter table public.partners
 update public.partner_applications
 set city = case
   when lower(coalesce(area,'')) ~ '(noida|greater noida|surajpur)' then 'Noida'
-  when lower(coalesce(area,'')) ~ '(gurgaon|gurugram|millennium city centre)' then 'Gurgaon'
-  when lower(coalesce(area,'')) ~ '(delhi|new delhi|dwarka|najafgarh|pitampura|east delhi|west delhi|karol bagh|laxmi nagar|malviya nagar|nizamuddin|uttam nagar|burari|chanakyapuri|connaught|ashok nagar|palam vihar)' then 'Delhi'
+  when lower(coalesce(area,'')) ~ '(gurgaon|gurugram|millennium city centre|south city)' then 'Gurgaon'
+  when lower(coalesce(area,'')) ~ '(delhi|new delhi|dwarka|najafgarh|pitampura|east delhi|west delhi|karol bagh|laxmi nagar|malviya nagar|nizamuddin|uttam nagar|burari|chanakyapuri|connaught|ashok nagar)' then 'Delhi'
   else 'Location confirmation required'
 end
 where lower(coalesce(city,'')) in ('gurgaon ncr','gurugram ncr')
-  and (lower(coalesce(area,'')) ~ '(noida|greater noida|surajpur|gurgaon|gurugram|millennium city centre|delhi|new delhi|dwarka|najafgarh|pitampura|east delhi|west delhi|karol bagh|laxmi nagar|malviya nagar|nizamuddin|uttam nagar|burari|chanakyapuri|connaught|ashok nagar|palam vihar)'
+  and (lower(coalesce(area,'')) ~ '(noida|greater noida|surajpur|gurgaon|gurugram|millennium city centre|delhi|new delhi|dwarka|najafgarh|pitampura|east delhi|west delhi|karol bagh|laxmi nagar|malviya nagar|nizamuddin|uttam nagar|burari|chanakyapuri|connaught|ashok nagar|south city)'
        or lower(coalesce(area,'')) in ('faridabad','ghaziabad','ncr'));
 update public.partners p
 set city=a.city,area=a.area
@@ -52,6 +52,11 @@ begin
   if coalesce(trim(p_mobile),'') !~ '^[0-9]{10}$' then raise exception 'valid_mobile_required'; end if;
   if lower(trim(coalesce(p_city,''))) not in ('gurgaon','gurugram','delhi','noida') then raise exception 'supported_city_required'; end if;
   if coalesce(trim(p_area),'')='' then raise exception 'service_address_required'; end if;
+  if p_location_lat is null or p_location_lng is null
+     or p_location_lat < -90 or p_location_lat > 90
+     or p_location_lng < -180 or p_location_lng > 180 then
+    raise exception 'google_service_location_required';
+  end if;
   if coalesce(array_length(p_services,1),0)=0 then raise exception 'service_required'; end if;
   if p_hourly_rate is null or p_hourly_rate<=0 then raise exception 'valid_hourly_rate_required'; end if;
   if not coalesce(p_terms_accepted,false) or not coalesce(p_safety_accepted,false) then raise exception 'agreements_required'; end if;
@@ -85,6 +90,9 @@ begin
   if lower(p_status)='approved' then
     if not a.terms_accepted or not a.safety_accepted then raise exception 'Required agreements are not accepted'; end if;
     if a.age<18 then raise exception 'Partner must be 18 or older'; end if;
+    if a.location_lat is null or a.location_lng is null then
+      raise exception 'Partner Google location coordinates are required before approval';
+    end if;
     insert into public.partners(
       application_id,user_id,full_name,age,gender,city,area,services,hourly_rate,availability,
       experience,qualification,profile_photo_path,selfie_path,proof_path,verification_status,
@@ -128,39 +136,34 @@ create function public.bap_search_available_partners(
   verification_status text,active boolean,profile_photo_path text
 ) language sql stable security definer set search_path=public
 as $$
-  with eligible as (
+  with requested as (
+    select coalesce(nullif(trim(p_city),''),(select u.city from public.user_profiles u where u.id=auth.uid())) as city
+  ),
+  eligible as (
     select p.*,
-      case when p_lat is not null and p_lng is not null and p.location_lat is not null and p.location_lng is not null
-      then 6371*2*asin(sqrt(
+      6371*2*asin(sqrt(
         power(sin(radians(p.location_lat-p_lat)/2),2)+
         cos(radians(p_lat))*cos(radians(p.location_lat))*
         power(sin(radians(p.location_lng-p_lng)/2),2)
-      )) else null end as distance_km
+      )) as distance_km
     from public.partners p
+    cross join requested r
     where auth.uid() is not null
+      and p_lat is not null and p_lng is not null
+      and p_lat between -90 and 90 and p_lng between -180 and 180
       and exists(select 1 from public.user_profiles u where u.id=auth.uid() and coalesce(u.role,'customer')='customer')
       and p.active=true and p.verification_status='approved'
+      and p.location_lat is not null and p.location_lng is not null
       and p_service=any(p.services)
       and (p_gender is null or p.gender=p_gender)
       and (p_min_age is null or p.age>=p_min_age)
       and (p_max_age is null or p.age<=p_max_age)
+      and lower(trim(coalesce(r.city,''))) in ('gurgaon','gurugram','gurgaon ncr','gurugram ncr','delhi','new delhi','noida','greater noida')
   )
   select e.id,e.user_id,e.full_name,e.age,e.gender,e.city,e.area,e.services,e.hourly_rate,
     e.availability,e.rating,e.review_count,e.verification_status,e.active,e.profile_photo_path
   from eligible e
-  where
-    (p_lat is not null and p_lng is not null and e.distance_km is not null and e.distance_km<=30)
-    or
-    ((p_lat is null or p_lng is null or e.distance_km is null) and
-      case
-        when lower(trim(coalesce(p_city,''))) in ('gurgaon','gurugram','gurgaon ncr','gurugram ncr')
-          then lower(trim(coalesce(e.city,''))) in ('gurgaon','gurugram','gurgaon ncr','gurugram ncr')
-        when lower(trim(coalesce(p_city,''))) in ('delhi','new delhi')
-          then lower(trim(coalesce(e.city,''))) in ('delhi','new delhi')
-        when lower(trim(coalesce(p_city,''))) in ('noida','greater noida')
-          then lower(trim(coalesce(e.city,''))) in ('noida','greater noida')
-        else false
-      end)
-  order by e.distance_km asc nulls last,e.rating desc nulls last,e.full_name asc;
+  where e.distance_km<=30
+  order by e.distance_km asc,e.rating desc nulls last,e.full_name asc;
 $$;
 grant execute on function public.bap_search_available_partners(text,text,integer,integer,text,double precision,double precision) to authenticated;
