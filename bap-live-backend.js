@@ -143,7 +143,17 @@ var sum=document.getElementById('bookingSummary');
 if(sum)sum.innerHTML='<div class="summary"><b>'+esc(p.full_name)+'</b> <span class="pill verified">✓ VERIFIED</span><p>⭐ '+esc(Number(p.rating||0).toFixed(1))+' / 5 ('+esc(p.review_count||0)+' reviews)</p><p>'+esc(liveSelected.service)+'</p><p>📅 '+esc(liveSelected.date||'Select date')+' • 🕐 '+esc(liveSelected.time||'Select time')+'</p><p>📍 '+esc(liveSelected.location)+'</p><p>Duration: '+d+' hour(s)</p><p><strong>₹'+pr.total+'</strong> <span class="muted">('+pr.discountPercent+'% duration discount)</span></p><p class="muted">Secure payment is required before the partner can accept the booking. Payment is held according to the platform booking policy.</p></div>';
 if(typeof window.go==='function')window.go('details');
 }catch(e){alert(e.message||String(e));}}
-  async function createBookingLive(){
+  async function showManualUpiPayment(booking){
+var uri='upi://pay?pa=siggnn%40okicici&pn=Harish%20Sharma&am='+encodeURIComponent(Number(booking.total_amount).toFixed(2))+'&cu=INR&tn='+encodeURIComponent('Book A Partner '+booking.id);
+return await new Promise(function(resolve,reject){
+var wrap=document.createElement('div');wrap.id='bapUpiModal';wrap.style.cssText='position:fixed;inset:0;z-index:99999;background:#000b;display:grid;place-items:center;padding:16px;font-family:Arial,sans-serif';
+wrap.innerHTML='<div style="background:#fff;color:#171b2b;border-radius:18px;padding:22px;width:min(420px,100%);max-height:92vh;overflow:auto;text-align:center"><h2>Pay Book A Partner</h2><p>Amount: <b>₹'+Number(booking.total_amount).toFixed(2)+'</b></p><p style="font-size:13px;color:#667">Scan with any UPI app · Payee: Harish Sharma</p><div style="display:flex;justify-content:center;margin:14px auto"><img alt="UPI QR" width="240" height="240" src="https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=8&data='+encodeURIComponent(uri)+'"></div><p style="font-size:12px;color:#667">UPI ID: siggnn@okicici · Bandhan Bank ending 4494</p><button id="bapOpenUpi" style="background:#6428c8;color:white;border:0;border-radius:9px;padding:11px 16px;font-weight:bold">Open UPI App</button><p style="font-size:13px;text-align:left">After paying, enter UPI UTR / reference number:</p><input id="bapUpiUtr" maxlength="24" placeholder="UPI transaction reference" style="width:100%;padding:12px;border:1px solid #ccc;border-radius:9px;box-sizing:border-box"><p style="font-size:11px;color:#a65b00">Never enter your UPI PIN. Payment is confirmed only after admin verifies bank credit.</p><div style="display:flex;gap:8px;margin-top:14px"><button id="bapUpiCancel" style="flex:1;padding:11px;border:0;border-radius:9px">Cancel</button><button id="bapUpiSubmit" style="flex:1;padding:11px;background:#15803d;color:white;border:0;border-radius:9px;font-weight:bold">I Have Paid</button></div></div>';
+document.body.appendChild(wrap);document.getElementById('bapOpenUpi').onclick=function(){location.href=uri;};
+document.getElementById('bapUpiCancel').onclick=function(){wrap.remove();reject(new Error('Payment cancelled. Booking remains unpaid.'));};
+document.getElementById('bapUpiSubmit').onclick=function(){var v=document.getElementById('bapUpiUtr').value.trim().replace(/\s/g,'').toUpperCase();if(!/^[A-Z0-9]{8,24}$/.test(v)){alert('Enter a valid UPI UTR/reference number.');return;}wrap.remove();resolve(v);};
+});
+}
+async function createBookingLive(){
 try{
 var s=await requireSession('customer');
 /* Recover the legacy review screen into a real live selection. This also makes
@@ -175,16 +185,10 @@ if(!liveSelected.date||!liveSelected.time||!liveSelected.location){alert('Please
 var res=await fetch(EDGE_CREATE,{method:'POST',headers:{Authorization:'Bearer '+s.access_token,apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({partner_id:liveSelected.partner.id,service:liveSelected.service,city:liveSelected.area,area:liveSelected.area,meeting_location:liveSelected.location,booking_date:liveSelected.date,booking_time:liveSelected.time,duration_hours:liveSelected.duration,partner_rate:Number(liveSelected.partner.hourly_rate),transport_charge:0,idempotency_key:'book_'+s.user.id+'_'+crypto.randomUUID()})});
 var body=await res.json().catch(function(){return{};});if(!res.ok)throw new Error(body.error||'Booking request failed.');
 localStorage.setItem('bap_last_live_booking_id',body.booking.id);
-var orderRes=await fetch(SUPABASE_URL+'/functions/v1/payment-create-order',{method:'POST',headers:{Authorization:'Bearer '+s.access_token,apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({booking_id:body.booking.id})});
-var order=await orderRes.json().catch(function(){return{};});if(!orderRes.ok)throw new Error(order.error||'Payment order could not be created.');
-await loadRazorpayCheckout();
-var result=await new Promise(function(resolve,reject){
-var options={key:order.key_id,amount:order.amount,currency:order.currency||'INR',name:'Book A Partner',description:body.booking.service+' booking',order_id:order.order_id,config:{display:{blocks:{bap_upi:{name:'UPI',instruments:[{method:'upi'}]}},sequence:['block.bap_upi'],preferences:{show_default_blocks:true}}},handler:function(response){resolve(response);},modal:{ondismiss:function(){reject(new Error('Payment window closed. Booking remains pending until payment is completed.'));}},theme:{color:'#7029e8'}};
-var rzp=new Razorpay(options);rzp.on('payment.failed',function(response){reject(new Error(response?.error?.description||'Payment failed.'));});rzp.open();
-});
-var verifyRes=await fetch(SUPABASE_URL+'/functions/v1/payment-verify',{method:'POST',headers:{Authorization:'Bearer '+s.access_token,apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({booking_id:body.booking.id,razorpay_payment_id:result.razorpay_payment_id,razorpay_order_id:result.razorpay_order_id,razorpay_signature:result.razorpay_signature})});
-var verified=await verifyRes.json().catch(function(){return{};});if(!verifyRes.ok)throw new Error(verified.error||'Payment verification failed.');
-var success=document.getElementById('successText');if(success)success.innerHTML='<b>Booking #'+esc(body.booking.id)+'</b><br><br><span class="pill">✓ PAYMENT SUCCESSFUL</span><br><br>'+esc(body.booking.service)+'<br>'+esc(body.booking.booking_date)+' • '+esc(body.booking.booking_time)+'<br>'+esc(body.booking.meeting_location)+'<br><br>Partner: '+esc(liveSelected.partner.full_name)+'<br><strong>₹'+esc(body.booking.total_amount)+'</strong><br><br><small>Payment received and held. The partner can now respond to your booking request.</small>';
+var utr=await showManualUpiPayment(body.booking);
+var submitRes=await fetch(SUPABASE_URL+'/functions/v1/manual-upi-submit',{method:'POST',headers:{Authorization:'Bearer '+s.access_token,apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({booking_id:body.booking.id,upi_reference:utr})});
+var submitted=await submitRes.json().catch(function(){return{};});if(!submitRes.ok)throw new Error(submitted.error||'UPI reference submission failed.');
+var success=document.getElementById('successText');if(success)success.innerHTML='<b>Booking #'+esc(body.booking.id)+'</b><br><br><span class="pill">PAYMENT UNDER REVIEW</span><br><br>'+esc(body.booking.service)+'<br>'+esc(body.booking.booking_date)+' • '+esc(body.booking.booking_time)+'<br>'+esc(body.booking.meeting_location)+'<br><br>Partner: '+esc(liveSelected.partner.full_name)+'<br><strong>₹'+esc(body.booking.total_amount)+'</strong><br><br><small>Your UPI reference has been submitted. The partner will receive the booking only after admin verifies the bank credit.</small>';
 if(typeof window.go==='function')window.go('success');liveSelected=null;await renderCustomerBookings();
 }catch(e){alert(e.message||String(e));}
 }
