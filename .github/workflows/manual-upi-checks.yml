@@ -1,0 +1,28 @@
+name: Manual UPI payment checks
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feature/manual-upi-qr-payment]
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Check frontend JavaScript
+        run: node --check bap-live-backend.js
+      - name: Check admin payment page inline JavaScript
+        run: |
+          node -e "const fs=require('fs');const h=fs.readFileSync('admin-payment-center.html','utf8');const m=[...h.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)];if(!m.length)throw new Error('No inline script found');fs.writeFileSync('/tmp/admin-payment-center.js',m.map(x=>x[1]).join('\n'));"
+          node --check /tmp/admin-payment-center.js
+      - name: Type-check payment Edge Functions
+        run: |
+          deno check supabase/functions/booking-create/index.ts
+          deno check supabase/functions/manual-upi-submit/index.ts
+          deno check supabase/functions/manual-upi-review/index.ts
