@@ -174,10 +174,7 @@ if(success)success.innerHTML='<b>Booking #'+esc(String(id).slice(0,8))+'</b><br>
 window.go&&window.go('success');await renderCustomerBookings();
 }
 async function loadRazorpayCheckout(){throw new Error('Razorpay is disabled. Book A Partner uses manual UPI payment verification.');}
-async function loadRazorpayCheckout(){
-if(window.Razorpay)return;
-await new Promise(function(resolve,reject){var s=document.createElement('script');s.src='https://checkout.razorpay.com/v1/checkout.js';s.onload=resolve;s.onerror=function(){reject(new Error('Razorpay Checkout could not load.'));};document.head.appendChild(s);});
-}
+
 
   async function callAction(action,id,payload){var s=await requireSession(),res=await fetch(EDGE_ACTIONS,{method:'POST',headers:{Authorization:'Bearer '+s.access_token,apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify(Object.assign({action,booking_id:id},payload||{}))}),body=await res.json().catch(function(){return{};});if(!res.ok)throw new Error(body.error||'Action failed.');return body;}
   function statusLabel(b){return String(b.status||'').replace(/_/g,' ');}
