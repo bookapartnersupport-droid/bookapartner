@@ -4438,6 +4438,44 @@ async function initGooglePlaces(){
             }
           );
 
+          // Partner onboarding uses the same Google Places project but
+          // stores a separate service address and coordinates.
+          const partnerContainer=document.getElementById('partnerLocationAutocomplete');
+          const partnerInput=document.getElementById('partnerArea');
+          if(partnerContainer && partnerInput){
+            const partnerWidget=new PlaceAutocompleteElement();
+            partnerWidget.placeholder='Search your Delhi, Gurgaon or Noida service address...';
+            partnerWidget.locationBias={center:{lat:28.6139,lng:77.2090},radius:45000};
+            partnerWidget.includedRegionCodes=['in'];
+            partnerContainer.innerHTML='';
+            partnerContainer.appendChild(partnerWidget);
+            partnerInput.style.display='none';
+            partnerWidget.addEventListener('gmp-select',async event=>{
+              try{
+                const prediction=event.placePrediction;
+                if(!prediction)return;
+                const place=prediction.toPlace();
+                await place.fetchFields({fields:['displayName','formattedAddress','location','addressComponents']});
+                const address=place.formattedAddress||place.displayName||'';
+                partnerInput.value=address;
+                const lat=place.location&&typeof place.location.lat==='function'?place.location.lat():null;
+                const lng=place.location&&typeof place.location.lng==='function'?place.location.lng():null;
+                document.getElementById('partnerLocationLat').value=lat??'';
+                document.getElementById('partnerLocationLng').value=lng??'';
+                const components=place.addressComponents||[];
+                const all=components.map(c=>String(c.longText||'').toLowerCase()).join(' ');
+                let city='';
+                if(/noida|greater noida/.test(all))city='Noida';
+                else if(/gurgaon|gurugram/.test(all))city='Gurgaon';
+                else if(/delhi|new delhi/.test(all))city='Delhi';
+                if(city)document.getElementById('partnerCity').value=city;
+                document.getElementById('partnerLocationStatus').textContent='✓ Service address selected: '+address+(city?' • '+city:' • Please confirm your city');
+              }catch(err){
+                console.error('Partner Google Places selection failed:',err);
+                document.getElementById('partnerLocationStatus').textContent='Please enter your full service address manually.';
+              }
+            });
+          }
           setLocationStatus(
             '✓ Google location search is active.'
           );
