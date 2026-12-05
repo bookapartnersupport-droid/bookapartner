@@ -3033,7 +3033,7 @@ input,select,textarea{
         <input
           id="location"
           type="text"
-          placeholder="Enter Gurgaon area / address"
+          placeholder="Search meeting address in Delhi, Gurgaon or Noida"
           autocomplete="street-address"
         >
 
@@ -3389,8 +3389,22 @@ input,select,textarea{
         </div>
       </div>
 
-      <label>City / Area</label>
-      <input id="partnerArea" placeholder="e.g. Sector 69, Golf Course Road, DLF Phase 1">
+      <label>Service City</label>
+      <select id="partnerCity" required>
+        <option value="">Select your city</option>
+        <option value="Gurgaon">Gurgaon / Gurugram</option>
+        <option value="Delhi">Delhi</option>
+        <option value="Noida">Noida</option>
+      </select>
+      <label>Full Service Address / Locality</label>
+      <div class="locationBox">
+        <div id="partnerLocationAutocomplete"></div>
+        <input id="partnerArea" placeholder="Search your sector, locality or full address" autocomplete="street-address">
+        <input id="partnerLocationLat" type="hidden">
+        <input id="partnerLocationLng" type="hidden">
+        <div id="partnerLocationStatus" class="locationStatus"></div>
+        <div class="googleHint">Select your actual address from Google suggestions so nearby customers can find you.</div>
+      </div>
 
       <div class="row">
         <div>
@@ -4263,7 +4277,7 @@ async function initGooglePlaces(){
   ){
 
     setLocationStatus(
-      '📍 Enter any Gurgaon address manually, or add the Google Maps API key to enable suggestions.'
+      '📍 Enter a Delhi, Gurgaon or Noida address manually, or select a Google suggestion.'
     );
 
     return;
@@ -4301,18 +4315,9 @@ async function initGooglePlaces(){
             new PlaceAutocompleteElement();
 
           widget.placeholder =
-            'Search Gurgaon area / full address...';
+            'Search Delhi, Gurgaon or Noida meeting address...';
 
-          widget.locationBias = {
-
-            center:{
-              lat:28.4595,
-              lng:77.0266
-            },
-
-            radius:20000
-
-          };
+          widget.locationBias = { center:{lat:28.6139,lng:77.2090}, radius:45000 };
 
           widget.includedRegionCodes =
             ['in'];
@@ -4365,7 +4370,8 @@ async function initGooglePlaces(){
                   fields:[
                     'displayName',
                     'formattedAddress',
-                    'location'
+                    'location',
+                    'addressComponents'
                   ]
 
                 });
@@ -4375,9 +4381,7 @@ async function initGooglePlaces(){
                   place.displayName ||
                   '';
 
-                setLocationValue(
-                  address
-                );
+                setLocationValue(address);
 
                 const lat =
                   place.location &&
@@ -4407,9 +4411,11 @@ async function initGooglePlaces(){
                 }
 
                 if(lngInput){
-                  lngInput.value =
-                    lng;
+                  lngInput.value = lng;
                 }
+                const cityPart=(place.addressComponents||[]).find(c=>(c.types||[]).some(t=>['locality','administrative_area_level_2','sublocality'].includes(t)))?.longText||'';
+                const cityField=document.getElementById('area');
+                if(cityField && cityPart){const c=cityPart.toLowerCase();if(c.includes('noida'))cityField.value='Noida';else if(c.includes('gurgaon')||c.includes('gurugram'))cityField.value='Gurgaon';else if(c.includes('delhi'))cityField.value='Delhi';}
 
                 setLocationStatus(
                   '✓ Location selected: ' +
@@ -5143,6 +5149,7 @@ async function partnerApply(){
   const age=Number(document.getElementById('partnerAge')?.value||0);
   const m=document.getElementById('partnerMobile')?.value.trim()||'';
   const area=document.getElementById('partnerArea')?.value.trim()||'';
+  const city=document.getElementById('partnerCity')?.value||'';
   const gender=document.getElementById('partnerGender')?.value||'';
   const service=document.getElementById('partnerService')?.value||'';
   const rate=Number(document.getElementById('partnerRate')?.value||0);
@@ -5151,7 +5158,7 @@ async function partnerApply(){
   const selfie=document.getElementById('partnerSelfie')?.files?.[0];
   const terms=!!document.getElementById('partnerTerms')?.checked;
   const safety=!!document.getElementById('partnerSafety')?.checked;
-  if(!n||!Number.isFinite(age)||age<18||!/^[6-9]\d{9}$/.test(m)||!area||!gender||!service||!Number.isFinite(rate)||rate<=0||!photo||!selfie||!terms||!safety){alert('Please complete all partner details, including gender, profile photo, selfie and both agreements.');return;}
+  if(!n||!Number.isFinite(age)||age<18||!/^[6-9]\d{9}$/.test(m)||!area||!['Gurgaon','Delhi','Noida'].includes(city)||!gender||!service||!Number.isFinite(rate)||rate<=0||!photo||!selfie||!terms||!safety){alert('Please complete all partner details, including gender, profile photo, selfie and both agreements.');return;}
   const btn=document.querySelector('button[onclick="partnerApply()"]');
   if(btn){btn.disabled=true;btn.textContent='Submitting Application…';}
   try{
@@ -5167,7 +5174,7 @@ async function partnerApply(){
     try{
       const up2=await c.storage.from('partner-selfies').upload(selfiePath,selfie,{contentType:selfie.type||'image/jpeg',upsert:false});
       if(up2.error) throw new Error('Selfie upload failed: '+up2.error.message);
-      const rpc=await c.rpc('bap_submit_partner_application',{p_full_name:n,p_age:age,p_gender:gender,p_mobile:m,p_city:'Gurgaon NCR',p_area:area,p_services:[service],p_hourly_rate:rate,p_availability:availability,p_experience:null,p_qualification:null,p_profile_photo_path:photoPath,p_selfie_path:selfiePath,p_proof_path:null,p_terms_accepted:terms,p_safety_accepted:safety});
+      const rpc=await c.rpc('bap_submit_partner_application',{p_full_name:n,p_age:age,p_gender:gender,p_mobile:m,p_city:document.getElementById('partnerCity').value,p_area:area,p_services:[service],p_hourly_rate:rate,p_availability:availability,p_experience:null,p_qualification:null,p_profile_photo_path:photoPath,p_selfie_path:selfiePath,p_proof_path:null,p_terms_accepted:terms,p_safety_accepted:safety,p_location_lat:Number(document.getElementById('partnerLocationLat').value)||null,p_location_lng:Number(document.getElementById('partnerLocationLng').value)||null});
       if(rpc.error) throw new Error(rpc.error.message||'Application submission failed.');
       localStorage.setItem('bap_partner_application_id',rpc.data?.id||'');localStorage.setItem('bap_partner_application_status','pending');
       alert('Partner application submitted successfully. Admin will review your profile photo and selfie before approval.');
@@ -7642,6 +7649,6 @@ initGooglePlaces();
 
 
 <script src="bap-razorpay-methods.js?v=700802d27d61"></script>
-<script src="bap-live-backend.js?v=b4595d18277f"></script>
+<script src="bap-live-backend.js?v=ncr-city-20261205"></script>
 <script src="bap-live-ui-guard.js?v=b4595d18277f"></script>
-<script src="bap-force-search.js?v=b4595d18277f"></script>
+<script src="bap-force-search.js?v=ncr-city-20261205"></script>
