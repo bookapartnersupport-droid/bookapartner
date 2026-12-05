@@ -6,30 +6,6 @@ alter table public.partners
   add column if not exists location_lat double precision,
   add column if not exists location_lng double precision;
 
--- Backfill legacy applications from their previously captured area text.
--- Only unambiguous Delhi/Gurgaon/Noida entries are mapped. Other cities and
--- ambiguous NCR-only entries are explicitly held for manual location confirmation.
-update public.partner_applications
-set city = case
-  when lower(coalesce(area,'')) ~ '(noida|greater noida|surajpur)' then 'Noida'
-  when lower(coalesce(area,'')) ~ '(gurgaon|gurugram|millennium city centre|south city)' then 'Gurgaon'
-  when lower(coalesce(area,'')) ~ '(delhi|new delhi|dwarka|najafgarh|pitampura|east delhi|west delhi|karol bagh|laxmi nagar|malviya nagar|nizamuddin|uttam nagar|burari|chanakyapuri|connaught|ashok nagar)' then 'Delhi'
-  else 'Location confirmation required'
-end
-where lower(coalesce(city,'')) in ('gurgaon ncr','gurugram ncr')
-  and (lower(coalesce(area,'')) ~ '(noida|greater noida|surajpur|gurgaon|gurugram|millennium city centre|delhi|new delhi|dwarka|najafgarh|pitampura|east delhi|west delhi|karol bagh|laxmi nagar|malviya nagar|nizamuddin|uttam nagar|burari|chanakyapuri|connaught|ashok nagar|south city)'
-       or lower(coalesce(area,'')) in ('faridabad','ghaziabad','ncr'));
-update public.partners p
-set city=a.city,area=a.area
-from public.partner_applications a
-where p.application_id=a.id
-  and lower(coalesce(p.city,'')) in ('gurgaon ncr','gurugram ncr');
-update public.user_profiles u
-set city=a.city,updated_at=now()
-from public.partner_applications a
-where a.user_id=u.id
-  and lower(coalesce(u.city,'')) in ('gurgaon ncr','gurugram ncr');
-
 -- Replace the old submit RPC with a version that persists the selected city and
 -- Google Places coordinates. Existing applications are deliberately untouched.
 drop function if exists public.bap_submit_partner_application(text,integer,text,text,text,text,text[],numeric,text,text,text,text,text,text,boolean,boolean);
@@ -158,7 +134,15 @@ as $$
       and (p_gender is null or p.gender=p_gender)
       and (p_min_age is null or p.age>=p_min_age)
       and (p_max_age is null or p.age<=p_max_age)
-      and lower(trim(coalesce(r.city,''))) in ('gurgaon','gurugram','gurgaon ncr','gurugram ncr','delhi','new delhi','noida','greater noida')
+      and case
+        when lower(trim(coalesce(r.city,''))) in ('gurgaon','gurugram','gurgaon ncr','gurugram ncr')
+          then lower(trim(coalesce(p.city,''))) in ('gurgaon','gurugram','gurgaon ncr','gurugram ncr')
+        when lower(trim(coalesce(r.city,''))) in ('delhi','new delhi')
+          then lower(trim(coalesce(p.city,''))) in ('delhi','new delhi')
+        when lower(trim(coalesce(r.city,''))) in ('noida','greater noida')
+          then lower(trim(coalesce(p.city,''))) in ('noida','greater noida')
+        else false
+      end
   )
   select e.id,e.user_id,e.full_name,e.age,e.gender,e.city,e.area,e.services,e.hourly_rate,
     e.availability,e.rating,e.review_count,e.verification_status,e.active,e.profile_photo_path
@@ -166,4 +150,5 @@ as $$
   where e.distance_km<=30
   order by e.distance_km asc,e.rating desc nulls last,e.full_name asc;
 $$;
+revoke all on function public.bap_search_available_partners(text,text,integer,integer,text,double precision,double precision) from public, anon;
 grant execute on function public.bap_search_available_partners(text,text,integer,integer,text,double precision,double precision) to authenticated;
