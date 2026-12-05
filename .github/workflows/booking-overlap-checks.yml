@@ -1,0 +1,57 @@
+name: Booking overlap regression checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [launch-prep/dec-2026]
+
+jobs:
+  booking-overlap:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: bap_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d bap_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: bap_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Create minimal isolated bookings schema
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          create role anon;
+          create role authenticated;
+          create table public.bookings (
+            id uuid primary key default gen_random_uuid(),
+            partner_id uuid not null,
+            booking_date date,
+            booking_time time,
+            duration_hours integer not null default 1,
+            status text not null default 'requested'
+          );
+          SQL
+      - name: Apply overlap migration to isolated test database
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261205200000_harden_booking_overlap.sql
+      - name: Run booking overlap regression assertions
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/booking-overlap.test.sql
+      - name: Check booking Edge Function TypeScript
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: deno check supabase/functions/booking-create/index.ts
