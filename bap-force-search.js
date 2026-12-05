@@ -12,7 +12,7 @@
       var lng=Number((document.getElementById('locationLng')||{}).value)||null;
       if(!['Gurgaon','Gurgaon NCR','Gurugram','Delhi','Noida'].includes(city)) throw new Error('Please select Gurgaon, Delhi or Noida.');
       var meetingAddress=(document.getElementById('location')||{}).value||'';
-      if(!meetingAddress.trim()) throw new Error('Please select your meeting address from Google suggestions or enter it manually.');
+      if(!meetingAddress.trim()||!lat||!lng) throw new Error('Please select your exact meeting address from Google suggestions so nearby partners can be found accurately.');
       var minAge=null,maxAge=null;
       if(age==='21–25'){minAge=21;maxAge=25;}
       else if(age==='26–30'){minAge=26;maxAge=30;}
