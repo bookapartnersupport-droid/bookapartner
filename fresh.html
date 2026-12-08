@@ -3394,11 +3394,11 @@ input,select,textarea{
   <div class="card formCard">
 
     <h2>
-      Demo Payment
+      Manual UPI Payment
     </h2>
 
     <p class="muted">
-      Test mode only — no real money will be charged.
+      Pay using UPI. Your booking activates only after admin verifies the bank credit.
     </p>
 
     <div
@@ -3459,7 +3459,7 @@ input,select,textarea{
     </h2>
 
     <p class="muted">
-      Your booking details have been saved in this browser for testing.
+      Your booking request will appear here after it is created in the live system.
     </p>
 
     <div
@@ -3740,8 +3740,8 @@ input,select,textarea{
 
     <div class="notice">
 
-      Demo only:
-      real OTP will be generated and verified by the backend before launch.
+      
+      Meeting verification will be available after the secure backend flow is enabled.
 
     </div>
 
@@ -4118,8 +4118,7 @@ input,select,textarea{
 
   <div class="footerBottom">
 
-    Book A Partner • Prototype version • Real payment, OTP,
-    location services and secure backend integration required before public launch.
+    Book A Partner • Secure booking requests • Manual UPI bank verification
 
   </div>
 
@@ -4147,7 +4146,7 @@ Until a key is added, the normal address input remains available.
 */
 
 const GOOGLE_MAPS_API_KEY =
-  "AIzaSyABQeMCEQQyOLyK5qrPwxFnFBu-5l4yduI";
+  "AIzaSyDJnqX5tsJSca-LnXyBA1B_s25UahiPqgU";
 
 
 /*
@@ -4156,64 +4155,7 @@ PARTNER DEMO DATA
 ==========================================================
 */
 
-const partners = [
-
-  {
-    name:'Riya',
-    age:27,
-    area:'Golf Course Road',
-    rate:899,
-    rating:4.8,
-    reviews:96,
-    services:[
-      'Movie Partner',
-      'Coffee & Conversation',
-      'Event Partner'
-    ]
-  },
-
-  {
-    name:'Neha',
-    age:29,
-    area:'MG Road',
-    rate:1099,
-    rating:4.9,
-    reviews:74,
-    services:[
-      'Movie Partner',
-      'Shopping Partner',
-      'Event Partner'
-    ]
-  },
-
-  {
-    name:'Aarav',
-    age:31,
-    area:'DLF Phase 4',
-    rate:999,
-    rating:4.9,
-    reviews:128,
-    services:[
-      'Movie Partner',
-      'Shopping Partner',
-      'Coffee & Conversation'
-    ]
-  },
-
-  {
-    name:'Vikram',
-    age:34,
-    area:'Cyber City',
-    rate:799,
-    rating:4.7,
-    reviews:51,
-    services:[
-      'Coffee & Conversation',
-      'Assistance Partner'
-    ]
-  }
-
-];
+const partners = []; // Live Supabase search is the only partner source of truth.
 
 let selected = null;
 
@@ -4263,32 +4205,7 @@ function go(id){
 
   closeMenu();
 
-  if(id === 'chat'){
-
-    const list =
-      JSON.parse(
-        localStorage.getItem('bap_bookings') ||
-        '[]'
-      );
-
-    const confirmed =
-      list.some(
-        b =>
-          b.status === 'Confirmed'
-      );
-
-    if(!confirmed){
-
-      alert(
-        'Chat opens only after a booking is confirmed.'
-      );
-
-      return;
-    }
-
-  }
-
-  document
+  // Live chat access is validated by the booking backend, not prototype localStorage.\n\n  document
     .querySelectorAll('.screen')
     .forEach(
       x =>
@@ -5160,121 +5077,13 @@ CREATE DEMO BOOKING
 */
 
 function confirmDemoPayment(){
-
-  if(!selected){
-
-    go('book');
-
+  if(typeof window.createBookingLive === 'function'){
+    window.createBookingLive().catch(function(error){
+      alert(error && error.message ? error.message : String(error));
+    });
     return;
-
   }
-
-  const bookings =
-    JSON.parse(
-      localStorage.getItem(
-        'bap_bookings'
-      ) ||
-      '[]'
-    );
-
-  const id =
-    'BAP' +
-    Date.now()
-      .toString()
-      .slice(-7);
-
-  const booking = {
-
-    id,
-
-    ...selected,
-customerPhone:
-  JSON.parse(
-    localStorage.getItem('bap_current_user') || 'null'
-  )?.phone || '',
-    status:
-      'Awaiting Partner',
-
-    partnerStatus:
-      'Pending',
-
-    paymentStatus:
-      'Payment Received — Held',
-
-    payoutStatus:
-      'Partner payout locked until customer approval',
-
-    customerDecision:
-      'Pending',
-
-    transportPolicy:
-      '10 km free; beyond 10 km maximum ₹150'
-
-  };
-
-  bookings.unshift(
-    booking
-  );
-
-  localStorage.setItem(
-    'bap_bookings',
-    JSON.stringify(bookings)
-  );
-
-  document
-    .getElementById('successText')
-    .innerHTML = `
-
-      <b>
-        Booking #${id}
-      </b>
-
-      <br><br>
-
-      <span class="pill">
-        ✓ REQUEST SENT
-      </span>
-
-      <br><br>
-
-      ${selected.service}
-
-      <br>
-
-      ${selected.date}
-      •
-      ${selected.time}
-
-      <br>
-
-      ${selected.location}
-
-      <br><br>
-
-      Partner:
-      ${selected.name}
-
-      <br>
-
-      ₹${selected.rate} / hour
-
-      <br><br>
-
-      🚗 Transport:
-      FREE up to 10 km
-      •
-      ₹150 maximum beyond 10 km
-
-      <br><br>
-
-      <small>
-        Payment received and held until booking completion.
-      </small>
-
-    `;
-
-  go('success');
-
+  alert('Live booking service is unavailable. No booking or payment was created. Please try again later.');
 }
 
 
@@ -6880,31 +6689,7 @@ OTP VERIFY DEMO
 */
 
 function verifyMeetingOtp(){
-
-  const value =
-    document
-      .getElementById(
-        'otpInput'
-      )
-      .value
-      .trim();
-
-  if(
-    !/^\d{6}$/.test(value)
-  ){
-
-    alert(
-      'Enter the 6-digit demo OTP.'
-    );
-
-    return;
-
-  }
-
-  alert(
-    'Demo: meeting OTP accepted. Real OTP verification will be connected to the backend.'
-  );
-
+  alert('Meeting OTP verification is not enabled in this page. No verification was performed.');
 }
 
 
@@ -7705,11 +7490,29 @@ out.innerHTML=rows.map(function(p){return '<div class="card" style="margin-botto
   window.findPartners=directFindPartners;
 })();
 </script>
+<script>
+/* Fail closed: keep retired local/demo booking, payout, and OTP handlers inert. */
+(function(){
+  function disabled(){
+    alert('This prototype action is disabled. Please use the live Book A Partner flow.');
+  }
+  window.customerApprove=disabled;
+  window.reportIssue=disabled;
+  window.renderPartnerDashboard=disabled;
+  window.partnerAccept=disabled;
+  window.partnerReject=disabled;
+  window.renderAdmin=disabled;
+  window.adminReleasePayout=disabled;
+  window.adminKeepHold=disabled;
+  window.adminResolveIssue=disabled;
+  window.renderMeetingOtp=disabled;
+})();
+</script>
 </html>
 
 
 
 <script src="bap-razorpay-methods.js?v=700802d27d61"></script>
-<script src="bap-live-backend.js?v=f987e57865de"></script>
+<script src="bap-live-backend.js?v=e7804dac"></script>
 <script src="bap-live-ui-guard.js?v=f987e57865de"></script>
 <script src="bap-force-search.js?v=f987e57865de"></script>
