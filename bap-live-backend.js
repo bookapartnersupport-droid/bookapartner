@@ -143,12 +143,28 @@ var sum=document.getElementById('bookingSummary');
 if(sum)sum.innerHTML='<div class="summary"><b>'+esc(p.full_name)+'</b> <span class="pill verified">✓ VERIFIED</span><p>⭐ '+esc(Number(p.rating||0).toFixed(1))+' / 5 ('+esc(p.review_count||0)+' reviews)</p><p>'+esc(liveSelected.service)+'</p><p>📅 '+esc(liveSelected.date||'Select date')+' • 🕐 '+esc(liveSelected.time||'Select time')+'</p><p>📍 '+esc(liveSelected.location)+'</p><p>Duration: '+d+' hour(s)</p><p><strong>₹'+pr.total+'</strong> <span class="muted">('+pr.discountPercent+'% duration discount)</span></p><p class="muted">Secure payment is required before the partner can accept the booking. Payment is held according to the platform booking policy.</p></div>';
 if(typeof window.go==='function')window.go('details');
 }catch(e){alert(e.message||String(e));}}
+  function loadLocalQrLibrary(){
+    if(window.QRCode)return Promise.resolve(window.QRCode);
+    if(window.__bapQrLibraryPromise)return window.__bapQrLibraryPromise;
+    window.__bapQrLibraryPromise=new Promise(function(resolve,reject){
+      var script=document.createElement('script');
+      script.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
+      script.onload=function(){if(window.QRCode)resolve(window.QRCode);else reject(new Error('QR generator could not be initialized.'));};
+      script.onerror=function(){window.__bapQrLibraryPromise=null;reject(new Error('QR generator could not be loaded. Please try again.'));};
+      document.head.appendChild(script);
+    });
+    return window.__bapQrLibraryPromise;
+  }
   async function showManualUpiPayment(booking){
 var uri='upi://pay?pa=siggnn%40okicici&pn=Harish%20Sharma&am='+encodeURIComponent(Number(booking.total_amount).toFixed(2))+'&cu=INR&tn='+encodeURIComponent('Book A Partner '+booking.id);
+var QR=await loadLocalQrLibrary();
 return await new Promise(function(resolve,reject){
 var wrap=document.createElement('div');wrap.id='bapUpiModal';wrap.style.cssText='position:fixed;inset:0;z-index:99999;background:#000b;display:grid;place-items:center;padding:16px;font-family:Arial,sans-serif';
-wrap.innerHTML='<div style="background:#fff;color:#171b2b;border-radius:18px;padding:22px;width:min(420px,100%);max-height:92vh;overflow:auto;text-align:center"><h2>Pay Book A Partner</h2><p>Amount: <b>₹'+Number(booking.total_amount).toFixed(2)+'</b></p><p style="font-size:13px;color:#667">Scan with any UPI app · Payee: Harish Sharma</p><div style="display:flex;justify-content:center;margin:14px auto"><img alt="UPI QR" width="240" height="240" src="https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=8&data='+encodeURIComponent(uri)+'"></div><p style="font-size:12px;color:#667">UPI ID: siggnn@okicici · Bandhan Bank ending 4494</p><button id="bapOpenUpi" style="background:#6428c8;color:white;border:0;border-radius:9px;padding:11px 16px;font-weight:bold">Open UPI App</button><p style="font-size:13px;text-align:left">After paying, tap the button below:</p><p style="font-size:11px;color:#a65b00">Never enter your UPI PIN. Payment is confirmed only after admin verifies bank credit.</p><div style="display:flex;gap:8px;margin-top:14px"><button id="bapUpiCancel" style="flex:1;padding:11px;border:0;border-radius:9px">Cancel</button><button id="bapUpiSubmit" style="flex:1;padding:11px;background:#15803d;color:white;border:0;border-radius:9px;font-weight:bold">I Have Paid</button></div></div>';
-document.body.appendChild(wrap);document.getElementById('bapOpenUpi').onclick=function(){location.href=uri;};
+wrap.innerHTML='<div style="background:#fff;color:#171b2b;border-radius:18px;padding:22px;width:min(420px,100%);max-height:92vh;overflow:auto;text-align:center"><h2>Pay Book A Partner</h2><p>Amount: <b>₹'+Number(booking.total_amount).toFixed(2)+'</b></p><p style="font-size:13px;color:#667">Scan with any UPI app · Payee: Harish Sharma</p><div id="bapUpiQr" style="display:flex;justify-content:center;margin:14px auto;min-height:240px"></div><p style="font-size:12px;color:#667">UPI ID: siggnn@okicici · Bandhan Bank ending 4494</p><button id="bapOpenUpi" style="background:#6428c8;color:white;border:0;border-radius:9px;padding:11px 16px;font-weight:bold">Open UPI App</button><p style="font-size:13px;text-align:left">After paying, submit for admin verification:</p><p style="font-size:11px;color:#a65b00">Never enter your UPI PIN. Scanning does not confirm payment. Admin confirms only after verifying bank credit.</p><div style="display:flex;gap:8px;margin-top:14px"><button id="bapUpiCancel" style="flex:1;padding:11px;border:0;border-radius:9px">Cancel</button><button id="bapUpiSubmit" style="flex:1;padding:11px;background:#15803d;color:white;border:0;border-radius:9px;font-weight:bold">Submit for verification</button></div></div>';
+document.body.appendChild(wrap);
+try{new QR(document.getElementById('bapUpiQr'),{text:uri,width:240,height:240,colorDark:'#000000',colorLight:'#ffffff',correctLevel:QR.CorrectLevel.M});}
+catch(e){wrap.remove();reject(new Error('Could not generate the payment QR. Please try again.'));return;}
+document.getElementById('bapOpenUpi').onclick=function(){location.href=uri;};
 document.getElementById('bapUpiCancel').onclick=function(){wrap.remove();reject(new Error('Payment cancelled. Booking remains unpaid.'));};
 document.getElementById('bapUpiSubmit').onclick=function(){wrap.remove();resolve(true);};
 });
