@@ -117,6 +117,12 @@
         setStatus(status,msg,true);
       },{enableHighAccuracy:true,timeout:12000,maximumAge:60000});
     });
+    input._bapResetLocation=function(){
+      latInput.value='';lngInput.value='';
+      if(marker&&map){map.removeLayer(marker);marker=null;}
+      mapWrap.hidden=true;
+      setStatus(status,'',false);
+    };
     input.addEventListener('input',function(){
       if(latInput.value||lngInput.value){
         latInput.value='';lngInput.value='';
@@ -138,10 +144,9 @@
   function resetPartnerForm(){
     var ids=['partnerName','partnerAge','partnerMobile','partnerCity','partnerArea','partnerGender','partnerRate','partnerAvailability','partnerPhoto','partnerSelfie','partnerTerms','partnerSafety','partnerLocationLat','partnerLocationLng'];
     ids.forEach(function(id){var el=document.getElementById(id);if(!el)return;if(el.type==='checkbox')el.checked=false;else if(el.type==='file'||el.tagName==='INPUT'||el.tagName==='SELECT')el.value='';});
+    var area=document.getElementById('partnerArea');
+    if(area){area.value='';if(typeof area._bapResetLocation==='function')area._bapResetLocation();}
     var status=document.getElementById('partnerLocationStatus');if(status)status.textContent='';
-    var box=document.querySelector('#partnerArea + .bap-location-tools');
-    if(box){var wrap=box.querySelector('.bap-location-map-wrap');if(wrap)wrap.hidden=true;}
-    var area=document.getElementById('partnerArea');if(area)area.dispatchEvent(new Event('input',{bubbles:true}));
   }
   function init(){
     addStyles();
