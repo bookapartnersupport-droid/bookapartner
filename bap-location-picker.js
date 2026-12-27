@@ -135,11 +135,19 @@
       '.bap-location-tools{width:100%}';
     document.head.appendChild(style);
   }
+  function resetPartnerForm(){
+    var ids=['partnerName','partnerAge','partnerMobile','partnerCity','partnerArea','partnerGender','partnerRate','partnerAvailability','partnerPhoto','partnerSelfie','partnerTerms','partnerSafety','partnerLocationLat','partnerLocationLng'];
+    ids.forEach(function(id){var el=document.getElementById(id);if(!el)return;if(el.type==='checkbox')el.checked=false;else if(el.type==='file'||el.tagName==='INPUT'||el.tagName==='SELECT')el.value='';});
+    var status=document.getElementById('partnerLocationStatus');if(status)status.textContent='';
+    var box=document.querySelector('#partnerArea + .bap-location-tools');
+    if(box){var wrap=box.querySelector('.bap-location-map-wrap');if(wrap)wrap.hidden=true;}
+    var area=document.getElementById('partnerArea');if(area)area.dispatchEvent(new Event('input',{bubbles:true}));
+  }
   function init(){
     addStyles();
     setup({input:'partnerArea',lat:'partnerLocationLat',lng:'partnerLocationLng',status:'partnerLocationStatus',city:'partnerCity',autocomplete:'partnerLocationAutocomplete'});
     setup({input:'location',lat:'locationLat',lng:'locationLng',status:'locationStatus',city:'area',autocomplete:'locationAutocomplete'});
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
-  window.BAP_locationPicker={init:init};
+  window.BAP_locationPicker={init:init,resetPartnerForm:resetPartnerForm};
 })();
