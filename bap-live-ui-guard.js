@@ -102,7 +102,7 @@
           if(!adminEl){
             var inlineNode=e.target.closest('[onclick]');
             var inlineCode=inlineNode&&inlineNode.getAttribute('onclick')||'';
-            if(/(?:window\\.)?go\\s*\\(\\s*['"]admin['"]\\s*\\)/.test(inlineCode))adminEl=inlineNode;
+            if(/(?:window\.)?go\s*\(\s*['"]admin['"]\s*\)/.test(inlineCode))adminEl=inlineNode;
           }
         }
         if(!adminEl)return;
