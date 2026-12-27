@@ -96,7 +96,15 @@
       refreshAdminUi();
 
       document.addEventListener('click',function(e){
-        var adminEl=e.target&&e.target.closest?e.target.closest('[data-bap-admin-only="true"],[onclick*="go(\'admin\')"],[onclick*="go(\"admin\")"]'):null;
+        var adminEl=null;
+        if(e.target&&e.target.closest){
+          adminEl=e.target.closest('[data-bap-admin-only="true"]');
+          if(!adminEl){
+            var inlineNode=e.target.closest('[onclick]');
+            var inlineCode=inlineNode&&inlineNode.getAttribute('onclick')||'';
+            if(/(?:window\\.)?go\\s*\\(\\s*['"]admin['"]\\s*\\)/.test(inlineCode))adminEl=inlineNode;
+          }
+        }
         if(!adminEl)return;
         e.preventDefault();
         e.stopImmediatePropagation();
